@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Assistant</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0f1117;--surface:#1a1d27;--surface2:#22263a;--border:rgba(255,255,255,0.08);--text:#e8eaf0;--muted:#8b8fa8;--green:#00d68f;--red:#ff4d4f;--blue:#4e9eff;--amber:#ffb547;--radius:12px}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;min-height:100vh}
+.app{max-width:960px;margin:0 auto;padding:2rem 1.5rem}
+.header{display:flex;align-items:center;gap:14px;margin-bottom:1.5rem}
+.logo{width:42px;height:42px;border-radius:10px;background:#185FA5;display:flex;align-items:center;justify-content:center;font-size:20px}
+h1{font-size:22px;font-weight:600}
+.tagline{font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:4px;margin-bottom:1.5rem;background:var(--surface);padding:4px;border-radius:10px;width:fit-content}
+.tab{padding:8px 18px;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;color:var(--muted);border:none;background:none}
+.tab.active{background:var(--surface2);color:var(--text)}
+.page{display:none}.page.active{display:block}
+.search-bar{display:flex;gap:10px;margin-bottom:1.5rem}
+input[type=text]{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:10px 14px;font-size:15px;outline:none;flex:1;text-transform:uppercase;letter-spacing:0.05em}
+input[type=text]::placeholder{text-transform:none;letter-spacing:0;color:var(--muted)}
+input:focus{border-color:var(--blue)}
+button{background:var(--blue);color:#fff;border:none;border-radius:8px;padding:10px 22px;font-size:14px;font-weight:500;cursor:pointer}
+button:disabled{opacity:0.4;cursor:not-allowed}
+.btn-outline{background:none;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--blue);color:var(--blue)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem 1.5rem;margin-bottom:1rem}
+.card-label{font-size:11px;font-weight:600;letter-spacing:0.08em;color:var(--muted);text-transform:uppercase;margin-bottom:0.9rem}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1rem}
+.metric{background:var(--surface2);border-radius:10px;padding:0.9rem 1rem}
+.metric-label{font-size:11px;color:var(--muted);margin-bottom:5px}
+.metric-value{font-size:20px;font-weight:600}
+.metric-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.green{color:var(--green)}.red{color:var(--red)}.blue{color:var(--blue)}.amber{color:var(--amber)}
+.big-signal{text-align:center;padding:1.2rem 1rem}
+.signal-action{font-size:40px;font-weight:700;margin-bottom:6px}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:3px 12px;border-radius:20px}
+.badge-buy{background:rgba(0,214,143,0.15);color:var(--green)}
+.badge-sell{background:rgba(255,77,79,0.15);color:var(--red)}
+.badge-hold{background:rgba(255,181,71,0.15);color:var(--amber)}
+.signal-row{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
+.signal-row:last-child{border-bottom:none}
+.signal-name{font-size:14px}.signal-desc{font-size:12px;color:var(--muted);margin-top:2px}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.risk-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}
+.risk-row:last-child{border-bottom:none}
+.risk-label{color:var(--muted)}
+.news-item{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.news-item:last-child{border-bottom:none}
+.news-dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex-shrink:0;background:var(--muted)}
+.news-text{font-size:13px;line-height:1.5}.news-source{font-size:11px;color:var(--muted);margin-top:2px}
+.tip-card{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:1rem}
+.chart-wrap{position:relative;height:220px;margin-top:0.5rem}
+.timeframes{display:flex;gap:6px;margin-bottom:0.8rem}
+.tf{padding:4px 12px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:none;color:var(--muted)}
+.tf.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.loading{text-align:center;padding:3rem;color:var(--muted)}
+.spinner{display:inline-block;width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin 0.8s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.error{color:var(--red);text-align:center;padding:2rem;font-size:14px}
+.price-live{display:flex;align-items:baseline;gap:12px;margin-bottom:1rem;flex-wrap:wrap}
+.price-num{font-size:36px;font-weight:700}.price-change{font-size:16px;font-weight:500}
+.market-status{font-size:12px;padding:3px 10px;border-radius:20px}
+.market-open{background:rgba(0,214,143,0.15);color:var(--green)}
+.market-closed{background:rgba(139,143,168,0.15);color:var(--muted)}
+.scanner-item{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);gap:10px}
+.scanner-item:last-child{border-bottom:none}
+.scanner-ticker{font-size:16px;font-weight:600;min-width:60px}
+.scanner-price{font-size:14px;color:var(--muted)}
+.scanner-right{display:flex;align-items:center;gap:10px}
+.learn-topic{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;overflow:hidden}
+.learn-header{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;cursor:pointer;font-size:15px;font-weight:500}
+.learn-header:hover{background:var(--surface2)}
+.learn-arrow{color:var(--muted);transition:transform 0.2s;font-size:12px}
+.learn-body{display:none;padding:0 1.25rem 1.25rem;font-size:14px;color:var(--muted);line-height:1.8;border-top:1px solid var(--border)}
+.learn-body.open{display:block}
+.learn-body h4{color:var(--text);font-size:13px;font-weight:600;margin:1rem 0 0.4rem}
+.learn-body p{margin-bottom:0.6rem}
+.learn-body ul{padding-left:1.2rem;margin-bottom:0.6rem}
+.learn-body li{margin-bottom:0.4rem}
+.highlight{background:var(--surface2);border-radius:8px;padding:0.8rem 1rem;margin:0.8rem 0;font-size:13px}
+.subtabs{display:flex;gap:4px;margin-bottom:1.2rem;background:var(--surface);padding:4px;border-radius:10px}
+.subtab{padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer;color:var(--muted);border:none;background:none;flex:1;text-align:center}
+.subtab.active{background:var(--surface2);color:var(--text)}
+.subpage{display:none}.subpage.active{display:block}
+.book-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin-bottom:1rem}
+.book-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;cursor:pointer;transition:border-color 0.2s}
+.book-card:hover{border-color:var(--blue)}
+.book-cover{width:100%;height:140px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:48px;margin-bottom:1rem}
+.book-title{font-size:15px;font-weight:600;margin-bottom:4px;line-height:1.4}
+.book-author{font-size:12px;color:var(--muted);margin-bottom:8px}
+.book-desc{font-size:12px;color:var(--muted);line-height:1.5}
+.book-tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;margin-top:8px}
+.tag-beginner{background:rgba(0,214,143,0.15);color:var(--green)}
+.tag-intermediate{background:rgba(255,181,71,0.15);color:var(--amber)}
+.tag-advanced{background:rgba(78,158,255,0.15);color:var(--blue)}
+.book-reader{display:none}
+.book-reader.open{display:block}
+.book-back{background:none;border:1px solid var(--border);color:var(--text);padding:7px 16px;font-size:13px;border-radius:8px;cursor:pointer;margin-bottom:1rem}
+.book-back:hover{border-color:var(--blue);color:var(--blue)}
+.book-chapter{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:8px;overflow:hidden}
+.book-chapter-header{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;cursor:pointer;font-size:14px;font-weight:500}
+.book-chapter-header:hover{background:var(--surface2)}
+.book-chapter-body{display:none;padding:1rem 1.25rem;font-size:14px;color:var(--muted);line-height:1.8;border-top:1px solid var(--border)}
+.book-chapter-body.open{display:block}
+.book-chapter-body h4{color:var(--text);font-size:13px;font-weight:600;margin:1rem 0 0.4rem}
+.book-chapter-body p{margin-bottom:0.7rem}
+.book-chapter-body ul{padding-left:1.2rem;margin-bottom:0.7rem}
+.book-chapter-body li{margin-bottom:0.4rem}
+.book-chapter-body .quote{border-left:3px solid var(--blue);padding-left:1rem;font-style:italic;color:var(--text);margin:1rem 0}
+@media(max-width:600px){.metrics{grid-template-columns:repeat(2,1fr)}.two-col{grid-template-columns:1fr}.price-num{font-size:28px}.book-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">📈</div>
+    <div><h1>Trading Assistant</h1><div class="tagline">Live data · Signals · Scanner · Learning centre</div></div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="showPage('analyse',this)">Analyse</button>
+    <button class="tab" onclick="showPage('scanner',this)">Trade finder</button>
+    <button class="tab" onclick="showPage('learn',this)">Learn</button>
+  </div>
+
+  <!-- ANALYSE -->
+  <div id="page-analyse" class="page active">
+    <div class="search-bar">
+      <input type="text" id="tickerInput" placeholder="AAPL, TSLA, SPY, QQQ, VUKE..." />
+      <button id="analyseBtn" onclick="analyse()">Analyse</button>
+    </div>
+    <div id="results"></div>
+  </div>
+
+  <!-- SCANNER -->
+  <div id="page-scanner" class="page">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <div>
+          <div style="font-size:16px;font-weight:600;margin-bottom:4px">Trade finder</div>
+          <div style="font-size:13px;color:var(--muted)">Scans 20+ stocks and ETFs for strong BUY or SELL signals</div>
+        </div>
+        <button onclick="runScanner()">Scan now</button>
+      </div>
+      <div id="scannerResults"><div style="font-size:14px;color:var(--muted)">Click "Scan now" to find opportunities.</div></div>
+    </div>
+  </div>
+
+  <!-- LEARN -->
+  <div id="page-learn" class="page">
+    <div class="subtabs">
+      <button class="subtab active" onclick="showSub('concepts',this)">Concepts</button>
+      <button class="subtab" onclick="showSub('books',this)">Books</button>
+    </div>
+
+    <!-- CONCEPTS -->
+    <div id="sub-concepts" class="subpage active">
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>📊 What is the stock market?</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <p>The stock market is a place where people buy and sell shares of companies. When you buy a share, you own a small piece of that company and benefit when it grows.</p>
+          <h4>Key markets</h4>
+          <ul>
+            <li><strong>NYSE & Nasdaq</strong> — US markets, open 9:30am–4pm ET (2:30pm–9pm UK)</li>
+            <li><strong>London Stock Exchange</strong> — UK market, open 8am–4:30pm UK time</li>
+            <li><strong>FTSE 100</strong> — Top 100 UK companies (use ticker: VUKE)</li>
+            <li><strong>S&P 500</strong> — Top 500 US companies (use ticker: SPY)</li>
+          </ul>
+          <div class="highlight">💡 ETFs like SPY and QQQ let you invest in hundreds of companies at once, reducing risk compared to single stocks.</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>📈 How to read charts</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <p>Charts show price movement over time. Each candle shows 4 things: open, close, high, and low for that time period.</p>
+          <ul>
+            <li><strong style="color:var(--green)">Green candle</strong> — price went UP</li>
+            <li><strong style="color:var(--red)">Red candle</strong> — price went DOWN</li>
+          </ul>
+          <h4>Timeframes</h4>
+          <ul>
+            <li><strong>1D</strong> — today's price minute by minute. Good for day trading.</li>
+            <li><strong>1M</strong> — last month hourly. Good for short-term swing trades.</li>
+            <li><strong>3M</strong> — last 3 months daily. Good for medium-term trends.</li>
+            <li><strong>1Y</strong> — last year daily. Good for seeing the big picture.</li>
+          </ul>
+          <div class="highlight">💡 Always check the higher timeframe first. A stock might look like a buy on 1D but be in a major downtrend on 1Y.</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>🔢 RSI explained</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <p>RSI (Relative Strength Index) measures how fast a stock's price is moving. Ranges from 0–100.</p>
+          <ul>
+            <li><strong style="color:var(--green)">Below 30</strong> — Oversold. Potential buying opportunity.</li>
+            <li><strong style="color:var(--amber)">30–70</strong> — Neutral. No strong signal.</li>
+            <li><strong style="color:var(--red)">Above 70</strong> — Overbought. Potential selling opportunity.</li>
+          </ul>
+          <div class="highlight">⚠️ Never use RSI alone. Combine it with MACD and moving averages for better accuracy.</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>📉 MACD explained</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <p>MACD shows momentum. It compares a fast moving average (12 days) with a slow one (26 days).</p>
+          <ul>
+            <li>Fast line crosses ABOVE slow line = bullish (BUY signal)</li>
+            <li>Fast line crosses BELOW slow line = bearish (SELL signal)</li>
+          </ul>
+          <div class="highlight">💡 MACD crossovers are most powerful when they happen alongside an RSI extreme (below 30 or above 70).</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>〰️ Bollinger Bands explained</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <p>Three lines around price: a middle average, upper band (+2 standard deviations), lower band (−2 standard deviations).</p>
+          <ul>
+            <li><strong style="color:var(--green)">Price touches lower band</strong> — potentially oversold</li>
+            <li><strong style="color:var(--red)">Price touches upper band</strong> — potentially overbought</li>
+            <li><strong>Bands squeeze together</strong> — big move coming</li>
+          </ul>
+          <div class="highlight">💡 In strong trends price can "ride" the bands for a long time. Best used in sideways markets.</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>🛡️ Risk management</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <h4>The 1–2% rule</h4>
+          <p>Never risk more than 1–2% of your account on a single trade. With £1,000, risk max £10–£20 per trade.</p>
+          <h4>Stop loss</h4>
+          <p>Always set a stop loss before entering. It automatically closes your trade if price falls to your limit.</p>
+          <h4>Risk/reward ratio</h4>
+          <p>Aim for 2:1 minimum. Risk £1 to potentially make £2. This means you can be wrong 50% of the time and still profit.</p>
+          <div class="highlight">⚠️ Never invest money you cannot afford to lose. Start small while learning.</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>🧠 Common beginner mistakes</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <ul>
+            <li><strong>FOMO</strong> — chasing stocks after they've already risen sharply</li>
+            <li><strong>No stop loss</strong> — holding losers hoping they recover</li>
+            <li><strong>Overtrading</strong> — too many trades = too many fees and losses</li>
+            <li><strong>Fighting the trend</strong> — buying falling stocks because they look "cheap"</li>
+            <li><strong>Emotional trading</strong> — decisions driven by fear or greed, not signals</li>
+            <li><strong>Risking too much</strong> — going all-in on one trade</li>
+          </ul>
+          <div class="highlight">💡 Keep a trading journal. Write why you entered, your target, and stop loss. Review weekly.</div>
+        </div>
+      </div>
+      <div class="learn-topic"><div class="learn-header" onclick="toggleLearn(this)"><span>📚 Free learning resources</span><span class="learn-arrow">▼</span></div>
+        <div class="learn-body">
+          <h4>Websites</h4>
+          <ul>
+            <li><strong>Investopedia</strong> — best free encyclopedia for trading terms</li>
+            <li><strong>BabyPips</strong> — excellent free beginner course</li>
+            <li><strong>TradingView</strong> — free professional charting tool</li>
+          </ul>
+          <h4>YouTube</h4>
+          <ul>
+            <li><strong>Rayner Teo</strong> — clear, no-nonsense education</li>
+            <li><strong>Trading 212</strong> — beginner friendly UK-focused content</li>
+          </ul>
+          <div class="highlight">💡 Paper trade first — practice with fake money before risking real money. Trading 212 has a free practice account.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOOKS -->
+    <div id="sub-books" class="subpage">
+      <div id="bookGrid" class="book-grid">
+        <div class="book-card" onclick="openBook(0)">
+          <div class="book-cover" style="background:#1a2a3a">📗</div>
+          <div class="book-title">Trading in the Zone</div>
+          <div class="book-author">Mark Douglas</div>
+          <div class="book-desc">The definitive book on trading psychology. Learn why discipline and mindset matter more than strategy.</div>
+          <span class="book-tag tag-beginner">Beginner</span>
+        </div>
+        <div class="book-card" onclick="openBook(1)">
+          <div class="book-cover" style="background:#1a2a1a">📘</div>
+          <div class="book-title">How to Make Money in Stocks</div>
+          <div class="book-author">William O'Neil</div>
+          <div class="book-desc">The CANSLIM system — a proven method for finding winning stocks before they make big moves.</div>
+          <span class="book-tag tag-beginner">Beginner</span>
+        </div>
+        <div class="book-card" onclick="openBook(2)">
+          <div class="book-cover" style="background:#2a1a1a">📙</div>
+          <div class="book-title">Reminiscences of a Stock Operator</div>
+          <div class="book-author">Edwin Lefèvre</div>
+          <div class="book-desc">The story of Jesse Livermore, one of history's greatest traders. Timeless lessons on speculation and markets.</div>
+          <span class="book-tag tag-intermediate">Intermediate</span>
+        </div>
+        <div class="book-card" onclick="openBook(3)">
+          <div class="book-cover" style="background:#1a1a2a">📕</div>
+          <div class="book-title">The Intelligent Investor</div>
+          <div class="book-author">Benjamin Graham</div>
+          <div class="book-desc">Warren Buffett's favourite book. The bible of value investing and long-term wealth building.</div>
+          <span class="book-tag tag-beginner">Beginner</span>
+        </div>
+        <div class="book-card" onclick="openBook(4)">
+          <div class="book-cover" style="background:#2a2a1a">📓</div>
+          <div class="book-title">Technical Analysis of the Financial Markets</div>
+          <div class="book-author">John Murphy</div>
+          <div class="book-desc">The complete guide to technical analysis — charts, patterns, indicators, and how to use them together.</div>
+          <span class="book-tag tag-intermediate">Intermediate</span>
+        </div>
+        <div class="book-card" onclick="openBook(5)">
+          <div class="book-cover" style="background:#1a2a2a">📔</div>
+          <div class="book-title">Market Wizards</div>
+          <div class="book-author">Jack Schwager</div>
+          <div class="book-desc">Interviews with the world's greatest traders. Learn the secrets of those who turned thousands into millions.</div>
+          <span class="book-tag tag-advanced">Advanced</span>
+        </div>
+      </div>
+
+      <div id="bookReader" class="book-reader"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const BOOKS=[
+  {
+    emoji:'📗',color:'#1a2a3a',
+    title:'Trading in the Zone',author:'Mark Douglas',tag:'Beginner',
+    intro:'Trading in the Zone is widely considered the best book ever written on trading psychology. Mark Douglas explains why most traders fail not because of bad strategies, but because of their mental approach to markets.',
+    chapters:[
+      {title:'Chapter 1 — The Mental Challenge of Trading',content:`
+        <p>Most people approach trading thinking it's about finding the right system or indicator. Douglas argues the real challenge is mental.</p>
+        <p>Markets are random in the short term. No strategy wins 100% of the time. The traders who succeed are those who can accept losses without emotional damage and keep executing their strategy consistently.</p>
+        <h4>The core problem</h4>
+        <p>Our brains are wired to avoid pain and seek pleasure. In trading, this causes us to:</p>
+        <ul>
+          <li>Cut winning trades too early (take the pleasure of profit now)</li>
+          <li>Hold losing trades too long (avoid the pain of accepting a loss)</li>
+          <li>Skip valid signals after a string of losses (fear of more pain)</li>
+        </ul>
+        <div class="highlight">💡 Key insight: Your trading results are a direct reflection of your mindset, not your strategy.</div>
+      `},
+      {title:'Chapter 2 — Thinking in Probabilities',content:`
+        <p>The most important mindset shift in trading is learning to think in probabilities rather than certainties.</p>
+        <p>Every trade has an uncertain outcome. Even the best setup can fail. The best traders accept this completely — they don't need to know what will happen next to make money.</p>
+        <h4>The casino analogy</h4>
+        <p>Casinos don't know who will win on any given spin of the roulette wheel. But they know that over thousands of spins, the house edge guarantees them a profit. They never deviate from their rules because of a bad streak.</p>
+        <p>Successful traders think the same way. They have an edge, they execute it consistently, and they accept that any individual trade can go either way.</p>
+        <div class="quote">"The best traders are not afraid of being wrong. They just accept it as part of the game."</div>
+        <div class="highlight">💡 Exercise: Before every trade, say to yourself: "Anything can happen. I don't need to know the outcome to take this trade."</div>
+      `},
+      {title:'Chapter 3 — The Five Fundamental Truths',content:`
+        <p>Douglas presents five truths that every trader must internalise:</p>
+        <ul>
+          <li><strong>1.</strong> Anything can happen in the market</li>
+          <li><strong>2.</strong> You don't need to know what will happen next to make money</li>
+          <li><strong>3.</strong> There is a random distribution between wins and losses for any given edge</li>
+          <li><strong>4.</strong> An edge is nothing more than a higher probability of one thing happening over another</li>
+          <li><strong>5.</strong> Every moment in the market is unique</li>
+        </ul>
+        <p>Accepting these truths removes fear and hesitation from your trading. You stop trying to predict and start executing.</p>
+        <div class="highlight">💡 Print these five truths and read them before every trading session.</div>
+      `},
+      {title:'Chapter 4 — Working with Your Edge',content:`
+        <p>An edge is simply a set of conditions that give a higher probability of one outcome over another. It doesn't need to be complex.</p>
+        <h4>How to build consistency</h4>
+        <ul>
+          <li>Define your edge clearly with specific rules</li>
+          <li>Execute the same way every time — no exceptions</li>
+          <li>Judge performance over a sample of 20–50 trades, not individual ones</li>
+          <li>Never change your system mid-trade based on emotion</li>
+        </ul>
+        <div class="quote">"Consistency is a state of mind that, once achieved, is reflected in your trading results."</div>
+        <div class="highlight">💡 Track every trade in a journal. After 50 trades, review the data. The numbers will show you how good your edge really is.</div>
+      `},
+    ]
+  },
+  {
+    emoji:'📘',color:'#1a2a1a',
+    title:'How to Make Money in Stocks',author:'William O\'Neil',tag:'Beginner',
+    intro:'William O\'Neil spent decades studying every great stock market winner going back to 1880. He distilled his findings into the CANSLIM system — a checklist for finding stocks poised to make huge moves.',
+    chapters:[
+      {title:'The CANSLIM System Overview',content:`
+        <p>CANSLIM is an acronym where each letter represents a key characteristic of winning stocks before their big price moves:</p>
+        <ul>
+          <li><strong>C</strong> — Current quarterly earnings (up 25%+ vs same quarter last year)</li>
+          <li><strong>A</strong> — Annual earnings growth (up 25%+ for 3 consecutive years)</li>
+          <li><strong>N</strong> — New product, service, management, or all-time high price</li>
+          <li><strong>S</strong> — Supply and demand (low share count + high volume on up days)</li>
+          <li><strong>L</strong> — Leader or laggard (buy the #1 stock in the sector, not the weak one)</li>
+          <li><strong>I</strong> — Institutional sponsorship (big funds buying the stock)</li>
+          <li><strong>M</strong> — Market direction (only buy in uptrending markets)</li>
+        </ul>
+        <div class="highlight">💡 O'Neil found that 3 out of 4 stocks follow the overall market direction. Never fight the trend.</div>
+      `},
+      {title:'Chart Patterns That Work',content:`
+        <p>O'Neil identified specific chart patterns that repeatedly appeared before stocks made their biggest moves:</p>
+        <h4>The Cup with Handle</h4>
+        <p>A stock forms a U-shaped base (the cup) over several weeks, then dips slightly (the handle) before breaking out to new highs. This is one of the most reliable patterns.</p>
+        <h4>The Flat Base</h4>
+        <p>A stock moves sideways in a tight range for at least 5 weeks while the market consolidates. A breakout above resistance on high volume is the buy signal.</p>
+        <h4>The Breakout Rule</h4>
+        <p>Only buy when the stock breaks out of its base on volume that is at least 40–50% above average. Low volume breakouts often fail.</p>
+        <div class="highlight">💡 Use TradingView (free) to draw these patterns on charts. Practice spotting them before trading real money.</div>
+      `},
+      {title:'Sell Rules — Protecting Your Profits',content:`
+        <p>Most books focus on buying. O'Neil spends equal time on when to sell — the skill most beginners lack.</p>
+        <h4>Defensive sell rules (cutting losses)</h4>
+        <ul>
+          <li>Sell any stock that falls 7–8% below your purchase price — no exceptions</li>
+          <li>Never average down (buy more of a falling stock)</li>
+        </ul>
+        <h4>Offensive sell rules (taking profits)</h4>
+        <ul>
+          <li>Take profits when a stock rises 20–25% from your buy point</li>
+          <li>If a stock rises 20% in 3 weeks or less, hold for at least 8 weeks — it may be a big winner</li>
+        </ul>
+        <div class="quote">"The whole secret to winning in the stock market is to lose the least amount possible when you're not right."</div>
+      `},
+    ]
+  },
+  {
+    emoji:'📙',color:'#2a1a1a',
+    title:'Reminiscences of a Stock Operator',author:'Edwin Lefèvre',tag:'Intermediate',
+    intro:'Written in 1923, this fictionalised biography of Jesse Livermore is still considered essential reading a century later. Livermore made and lost multiple fortunes and his lessons on markets and human nature remain as relevant as ever.',
+    chapters:[
+      {title:'The Early Years — Learning to Read the Tape',content:`
+        <p>Livermore started trading at age 15 in "bucket shops" — illegal betting parlours where you bet on stock prices without actually buying shares. He became so good at reading price movements they banned him from every shop in Boston.</p>
+        <h4>His core insight</h4>
+        <p>Prices move in patterns. The tape (price and volume data) tells you everything you need to know if you learn to read it. Livermore didn't care about company fundamentals — only price action.</p>
+        <div class="quote">"The market is never wrong. Opinions often are."</div>
+        <div class="highlight">💡 This is the birth of technical analysis. Price action traders today follow the same principles Livermore discovered in 1900.</div>
+      `},
+      {title:'The Big Lessons — Patience and Sitting Tight',content:`
+        <p>Livermore's most famous quote captures his most important lesson:</p>
+        <div class="quote">"It was never my thinking that made the big money for me. It was always my sitting tight."</div>
+        <p>He found that his biggest mistakes came from:</p>
+        <ul>
+          <li>Taking profits too early on winning trades</li>
+          <li>Not waiting for the right moment to enter</li>
+          <li>Acting on tips from others rather than his own analysis</li>
+          <li>Trading when he had no clear edge</li>
+        </ul>
+        <h4>The line of least resistance</h4>
+        <p>Livermore talked about waiting for the market to show its "line of least resistance" — the direction prices naturally want to go. Don't fight it. Trade with it.</p>
+      `},
+      {title:'Losing Everything — The Dangers of Overconfidence',content:`
+        <p>Despite his genius, Livermore went bankrupt four times. His downfalls came from the same mistakes each time:</p>
+        <ul>
+          <li>Breaking his own rules when things were going well</li>
+          <li>Taking tips from others (he always regretted it)</li>
+          <li>Overtrading and not waiting for perfect setups</li>
+          <li>Letting one huge losing trade wipe out years of gains</li>
+        </ul>
+        <div class="highlight">⚠️ The most dangerous time in trading is after a big win. Overconfidence kills more traders than bad strategies.</div>
+        <p>His story is a powerful reminder that even the greatest traders must follow rules consistently. Genius alone is not enough.</p>
+      `},
+    ]
+  },
+  {
+    emoji:'📕',color:'#1a1a2a',
+    title:'The Intelligent Investor',author:'Benjamin Graham',tag:'Beginner',
+    intro:'First published in 1949 and called "the best book about investing ever written" by Warren Buffett. Graham\'s value investing philosophy has created more billionaires than any other approach.',
+    chapters:[
+      {title:'Investment vs Speculation',content:`
+        <p>Graham draws a sharp distinction that most people ignore:</p>
+        <h4>Investment</h4>
+        <p>An operation that, upon thorough analysis, promises safety of principal and an adequate return. Anything else is speculation.</p>
+        <h4>Speculation</h4>
+        <p>Buying something hoping it will go up in price, without analysing the underlying value. Most day trading is speculation.</p>
+        <div class="highlight">💡 Graham is not anti-speculation — he says you can speculate with a small portion of your money. But know what you're doing and never confuse the two.</div>
+      `},
+      {title:'Mr Market — The Most Powerful Metaphor in Investing',content:`
+        <p>Graham invented the concept of "Mr Market" — one of the most useful ideas in all of finance.</p>
+        <p>Imagine you own a business with a partner called Mr Market. Every day he offers to buy your shares or sell you his at a different price. Some days he's euphoric and offers too much. Some days he's depressed and offers far too little.</p>
+        <p>The intelligent investor takes advantage of Mr Market's mood swings rather than being influenced by them. When Mr Market is panicking and prices are low — buy. When he's euphoric and prices are high — sell or stay put.</p>
+        <div class="quote">"The investor's chief problem — and even his worst enemy — is likely to be himself."</div>
+        <div class="highlight">💡 The stock market is the only market where things go on sale and customers run away. Great companies at low prices are opportunities, not dangers.</div>
+      `},
+      {title:'Margin of Safety — The Three Most Important Words',content:`
+        <p>Graham's central concept: only buy something when its price is significantly below its intrinsic value. That gap is your "margin of safety."</p>
+        <p>If you think a company is worth £100 per share, only buy it at £60–£70. This protects you if your analysis is wrong.</p>
+        <h4>How to find value</h4>
+        <ul>
+          <li>Look for stocks trading below book value (assets minus liabilities)</li>
+          <li>Look for low P/E ratios compared to the sector</li>
+          <li>Look for consistent earnings and dividends over 10+ years</li>
+          <li>Avoid companies with excessive debt</li>
+        </ul>
+        <div class="highlight">💡 Warren Buffett calls margin of safety the three most important words in investing. Build it into every trade.</div>
+      `},
+    ]
+  },
+  {
+    emoji:'📓',color:'#2a2a1a',
+    title:'Technical Analysis of the Financial Markets',author:'John Murphy',tag:'Intermediate',
+    intro:'The definitive textbook on technical analysis. Murphy covers every major tool and concept used by professional technical analysts. Dense but comprehensive — treat it as a reference you return to repeatedly.',
+    chapters:[
+      {title:'The Three Premises of Technical Analysis',content:`
+        <p>Murphy opens by explaining the three core beliefs that underpin all technical analysis:</p>
+        <ul>
+          <li><strong>1. Market action discounts everything</strong> — The price already reflects all known information. You don't need to know why prices move, just that they are moving.</li>
+          <li><strong>2. Prices move in trends</strong> — Markets trend more than they move randomly. The goal is to identify the trend and trade with it.</li>
+          <li><strong>3. History repeats itself</strong> — Chart patterns work because human psychology doesn't change. Fear and greed look the same in 1920 as in 2024.</li>
+        </ul>
+        <div class="highlight">💡 These three premises explain why the same chart patterns and indicators have worked for over 100 years.</div>
+      `},
+      {title:'Trend — The Most Important Concept',content:`
+        <p>Murphy dedicates significant space to trend because it is the foundation of all technical trading.</p>
+        <h4>Defining a trend</h4>
+        <ul>
+          <li><strong>Uptrend</strong> — series of higher highs and higher lows</li>
+          <li><strong>Downtrend</strong> — series of lower highs and lower lows</li>
+          <li><strong>Sideways</strong> — price moves horizontally between support and resistance</li>
+        </ul>
+        <h4>Support and Resistance</h4>
+        <p>Support is a price level where buying pressure has historically stopped price from falling further. Resistance is where selling pressure has stopped price from rising. When price breaks through resistance, that level often becomes new support.</p>
+        <div class="quote">"A trend in motion tends to remain in motion until it gives clear signs of reversal."</div>
+      `},
+      {title:'Chart Patterns and What They Mean',content:`
+        <p>Murphy catalogues the major chart patterns and their implications:</p>
+        <h4>Reversal patterns (trend is changing)</h4>
+        <ul>
+          <li><strong>Head and Shoulders</strong> — three peaks, middle one highest. Very reliable reversal signal.</li>
+          <li><strong>Double Top/Bottom</strong> — price tests a level twice and fails. Common reversal.</li>
+        </ul>
+        <h4>Continuation patterns (trend is pausing)</h4>
+        <ul>
+          <li><strong>Flags and Pennants</strong> — brief consolidation before the trend continues</li>
+          <li><strong>Triangles</strong> — price compresses into a triangle before breaking out in the trend direction</li>
+        </ul>
+        <div class="highlight">💡 Practice spotting these patterns on TradingView using historical charts before trading with real money.</div>
+      `},
+    ]
+  },
+  {
+    emoji:'📔',color:'#1a2a2a',
+    title:'Market Wizards',author:'Jack Schwager',tag:'Advanced',
+    intro:'Jack Schwager interviewed the world\'s greatest traders — people who turned small accounts into hundreds of millions. The book reveals the surprisingly diverse approaches they use, and the common threads that unite them all.',
+    chapters:[
+      {title:'What the Wizards Have in Common',content:`
+        <p>Despite using completely different strategies — some technical, some fundamental, some both — the Market Wizards share striking similarities:</p>
+        <ul>
+          <li><strong>Risk management first</strong> — every single wizard talked about protecting capital as their top priority</li>
+          <li><strong>Hard work</strong> — all of them spent thousands of hours studying markets</li>
+          <li><strong>Unique approach</strong> — none copied others. They developed their own edge.</li>
+          <li><strong>Emotional control</strong> — none let losses affect their next trade</li>
+          <li><strong>Love of the game</strong> — trading was a passion, not just a job</li>
+        </ul>
+        <div class="highlight">💡 There is no single right way to trade. The best traders find an approach that fits their personality and master it.</div>
+      `},
+      {title:'Paul Tudor Jones — Never Average Losers',content:`
+        <p>Paul Tudor Jones is one of the most successful macro traders of all time. His key lessons:</p>
+        <div class="quote">"Don't be a hero. Don't have an ego. Always question yourself and your ability. Don't ever feel that you are very good. The second you do, you are dead."</div>
+        <ul>
+          <li>Never average down on a losing trade</li>
+          <li>Focus obsessively on risk management — always know your exit before you enter</li>
+          <li>The most important rule: play great defence, not great offence</li>
+          <li>5:1 risk/reward minimum — only take trades where you can make 5x what you risk</li>
+        </ul>
+        <div class="highlight">💡 Jones says losing money is easy. The skill is learning to lose small amounts and win large ones.</div>
+      `},
+      {title:'Ed Seykota — Everybody Gets What They Want',content:`
+        <p>Ed Seykota turned $5,000 into $15 million in 12 years using systematic trend following. His philosophy is philosophical as much as technical.</p>
+        <div class="quote">"Win or lose, everybody gets what they want out of the market. Some people seem to like to lose, so they win by losing money."</div>
+        <h4>His key rules</h4>
+        <ul>
+          <li>Cut losses short</li>
+          <li>Let profits run</li>
+          <li>Keep bets small</li>
+          <li>Follow the rules without question</li>
+          <li>Know when to break the rules (almost never)</li>
+        </ul>
+        <p>Seykota believed that trading success is 90% psychological. Fix your thinking and the profits follow.</p>
+        <div class="highlight">💡 Seykota's trend following approach is still used by the most successful hedge funds in the world today.</div>
+      `},
+    ]
+  }
+];
+
+let chart=null;
+let currentTicker=null;
+let currentPeriod='3mo';
+
+function showPage(name,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+function showSub(name,el){
+  document.querySelectorAll('.subpage').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.subtab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('sub-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+function toggleLearn(header){
+  const body=header.nextElementSibling;
+  const arrow=header.querySelector('.learn-arrow');
+  body.classList.toggle('open');
+  arrow.style.transform=body.classList.contains('open')?'rotate(180deg)':'';
+}
+
+function openBook(i){
+  const book=BOOKS[i];
+  document.getElementById('bookGrid').style.display='none';
+  const reader=document.getElementById('bookReader');
+  reader.classList.add('open');
+  reader.innerHTML=
+    '<button class="book-back" onclick="closeBook()">← Back to books</button>'+
+    '<div class="card" style="margin-bottom:1rem">'+
+      '<div style="display:flex;gap:1.25rem;align-items:center">'+
+        '<div style="width:70px;height:90px;border-radius:8px;background:'+book.color+';display:flex;align-items:center;justify-content:center;font-size:36px;flex-shrink:0">'+book.emoji+'</div>'+
+        '<div>'+
+          '<div style="font-size:19px;font-weight:600;margin-bottom:4px">'+book.title+'</div>'+
+          '<div style="font-size:13px;color:var(--muted);margin-bottom:8px">'+book.author+'</div>'+
+          '<span class="book-tag tag-'+book.tag.toLowerCase()+'">'+book.tag+'</span>'+
+        '</div>'+
+      '</div>'+
+      '<p style="font-size:14px;color:var(--muted);margin-top:1rem;line-height:1.7">'+book.intro+'</p>'+
+    '</div>'+
+    book.chapters.map((ch,idx)=>
+      '<div class="book-chapter">'+
+        '<div class="book-chapter-header" onclick="toggleChapter(this)">'+
+          '<span>'+ch.title+'</span><span class="learn-arrow">▼</span>'+
+        '</div>'+
+        '<div class="book-chapter-body'+(idx===0?' open':'')+'">'+ch.content+'</div>'+
+      '</div>'
+    ).join('');
+}
+
+function closeBook(){
+  document.getElementById('bookGrid').style.display='grid';
+  const reader=document.getElementById('bookReader');
+  reader.classList.remove('open');
+  reader.innerHTML='';
+}
+
+function toggleChapter(header){
+  const body=header.nextElementSibling;
+  const arrow=header.querySelector('.learn-arrow');
+  body.classList.toggle('open');
+  arrow.style.transform=body.classList.contains('open')?'rotate(180deg)':'';
+}
+
+async function analyse(period){
+  const ticker=document.getElementById('tickerInput').value.trim().toUpperCase();
+  if(!ticker)return;
+  currentTicker=ticker;
+  currentPeriod=period||'3mo';
+  const btn=document.getElementById('analyseBtn');
+  btn.disabled=true;btn.textContent='Loading...';
+  const el=document.getElementById('results');
+  el.innerHTML='<div class="loading"><span class="spinner"></span>Fetching data for '+ticker+'...</div>';
+  try{
+    const res=await fetch('/api/analyse/'+ticker+'?period='+currentPeriod);
+    if(!res.ok){const e=await res.json();throw new Error(e.detail||'Ticker not found');}
+    const d=await res.json();
+    render(d);
+  }catch(e){
+    el.innerHTML='<div class="error">'+(e.message||'Something went wrong.')+'</div>';
+  }
+  btn.disabled=false;btn.textContent='Analyse';
+}
+
+async function changePeriod(period,el){
+  document.querySelectorAll('.tf').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  currentPeriod=period;
+  if(!currentTicker)return;
+  try{
+    const res=await fetch('/api/analyse/'+currentTicker+'?period='+period);
+    if(!res.ok)return;
+    const d=await res.json();
+    if(d.candles&&chart){
+      chart.data.labels=d.candles.labels;
+      chart.data.datasets[0].data=d.candles.closes;
+      chart.update();
+    }
+  }catch(e){}
+}
+
+function badge(sig){return '<span class="badge badge-'+sig.toLowerCase()+'">'+sig+'</span>';}
+
+function render(d){
+  const el=document.getElementById('results');
+  const up=d.quote.changePercent>=0;
+  const ind=d.indicators;
+  const sc=d.overall==='BUY'?'green':d.overall==='SELL'?'red':'amber';
+  const signals=[
+    {name:'RSI ('+(ind.rsi||'N/A')+')',desc:ind.rsi?(ind.rsi<35?'Oversold — potential buying opportunity':ind.rsi>65?'Overbought — potential selling pressure':'Neutral range'):'Not enough data',sig:ind.rsiSignal},
+    {name:'MACD',desc:ind.macdLine&&ind.macdSignal?(ind.macdLine>ind.macdSignal?'MACD above signal — bullish momentum':'MACD below signal — bearish momentum'):'Not enough data',sig:ind.macdSig},
+    {name:'50-day MA ('+(ind.sma50?'$'+ind.sma50:'N/A')+')',desc:ind.sma50?(d.quote.price>ind.sma50?'Price above SMA50 — uptrend confirmed':'Price below SMA50 — downtrend warning'):'Not enough data',sig:ind.maSignal},
+    {name:'Bollinger Bands',desc:ind.bbUpper?'Upper: $'+ind.bbUpper+' / Lower: $'+ind.bbLower:'Not enough data',sig:ind.bbSignal},
+  ];
+  el.innerHTML=
+    '<div class="card">'+
+      '<div class="price-live">'+
+        '<span class="price-num">$'+d.quote.price+'</span>'+
+        '<span class="price-change '+(up?'green':'red')+'">'+(up?'+':'')+d.quote.change+' ('+(up?'+':'')+d.quote.changePercent+'%)</span>'+
+        '<span class="market-status '+(d.marketOpen?'market-open':'market-closed')+'">'+(d.marketOpen?'Market open':'Market closed')+'</span>'+
+        '<span style="font-size:12px;color:var(--muted)">'+d.ticker+'</span>'+
+      '</div>'+
+      '<div class="big-signal">'+
+        '<div class="signal-action '+sc+'">'+d.overall+'</div>'+
+        badge(d.overall)+' <span class="badge badge-hold">Confidence '+d.strength+'/10</span>'+
+        '<div style="font-size:13px;color:var(--muted);margin-top:8px">'+(d.strength>=7?'Strong signal — multiple indicators agree':d.strength>=5?'Moderate signal — some indicators agree':'Weak signal — mixed indicators')+'</div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="metrics">'+
+      '<div class="metric"><div class="metric-label">Day high</div><div class="metric-value green">$'+d.quote.high+'</div></div>'+
+      '<div class="metric"><div class="metric-label">Day low</div><div class="metric-value red">$'+d.quote.low+'</div></div>'+
+      '<div class="metric"><div class="metric-label">Support</div><div class="metric-value green" style="font-size:17px">'+(d.support?'$'+d.support:'N/A')+'</div><div class="metric-sub">20d low</div></div>'+
+      '<div class="metric"><div class="metric-label">Resistance</div><div class="metric-value red" style="font-size:17px">'+(d.resistance?'$'+d.resistance:'N/A')+'</div><div class="metric-sub">20d high</div></div>'+
+    '</div>'+
+    '<div class="card">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">'+
+        '<div class="card-label" style="margin:0">Price chart</div>'+
+        '<div class="timeframes">'+
+          ['1d','1mo','3mo','1y'].map(p=>'<button class="tf'+(p===currentPeriod?' active':'')+'" onclick="changePeriod(\''+p+'\',this)">'+p.toUpperCase()+'</button>').join('')+
+        '</div>'+
+      '</div>'+
+      '<div class="chart-wrap"><canvas id="priceChart"></canvas></div>'+
+    '</div>'+
+    '<div class="two-col">'+
+      '<div class="card"><div class="card-label">Technical signals</div>'+
+        signals.map(s=>'<div class="signal-row"><div><div class="signal-name">'+s.name+'</div><div class="signal-desc">'+s.desc+'</div></div>'+badge(s.sig)+'</div>').join('')+
+      '</div>'+
+      '<div class="card"><div class="card-label">Risk management</div>'+
+        '<div class="risk-row"><span class="risk-label">Trend</span><span>'+d.trend+'</span></div>'+
+        '<div class="risk-row"><span class="risk-label">Stop loss (−5%)</span><span class="red">$'+d.stopLoss+'</span></div>'+
+        '<div class="risk-row"><span class="risk-label">Target 1 (+5%)</span><span class="green">$'+d.target1+'</span></div>'+
+        '<div class="risk-row"><span class="risk-row"><span class="risk-label">Target 2 (+10%)</span><span class="green">$'+d.target2+'</span></div>'+
+        '<div class="risk-row"><span class="risk-label">Risk/reward</span><span class="blue">1:2</span></div>'+
+        '<div style="font-size:12px;color:var(--muted);margin-top:10px;padding-top:10px;border-top:1px solid var(--border);line-height:1.6">Never risk more than 1–2% of your account on a single trade.</div>'+
+      '</div>'+
+    '</div>'+
+    (d.news&&d.news.length?'<div class="card"><div class="card-label">Recent news</div>'+d.news.map(n=>'<div class="news-item"><div class="news-dot"></div><div><div class="news-text">'+n.headline+'</div><div class="news-source">'+n.source+'</div></div></div>').join('')+'</div>':'')+
+    '<div class="tip-card"><div class="card-label" style="margin-bottom:6px">💡 Beginner tip</div><div style="font-size:14px;line-height:1.6">'+getTip(d)+'</div></div>';
+
+  if(d.candles&&d.candles.labels){
+    if(chart)chart.destroy();
+    chart=new Chart(document.getElementById('priceChart'),{type:'line',data:{labels:d.candles.labels,datasets:[{data:d.candles.closes,borderColor:up?'#00d68f':'#ff4d4f',borderWidth:2,pointRadius:0,fill:true,backgroundColor:up?'rgba(0,214,143,0.08)':'rgba(255,77,79,0.08)',tension:0.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#8b8fa8',maxTicksLimit:8,font:{size:11}},grid:{color:'rgba(255,255,255,0.04)'}},y:{ticks:{color:'#8b8fa8',font:{size:11},callback:function(v){return'$'+v.toFixed(0)}},grid:{color:'rgba(255,255,255,0.04)'}}}}});
+  }
+}
+
+function getTip(d){
+  if(d.overall==='BUY'&&d.strength>=7)return'Multiple indicators are aligned bullishly. If you enter, set your stop loss at $'+d.stopLoss+' to limit downside.';
+  if(d.overall==='SELL')return'Indicators suggest selling pressure. Consider waiting for a better entry or protecting profits with a stop loss.';
+  if(d.indicators.rsi>65)return'RSI is high — the stock may be overbought. Consider waiting for a pullback before entering.';
+  if(d.indicators.rsi<35)return'RSI is low — the stock may be oversold. This can be a buying opportunity but wait for confirmation.';
+  return'Mixed signals — patience is key. Wait for more indicators to align before making a trade.';
+}
+
+async function runScanner(){
+  const el=document.getElementById('scannerResults');
+  el.innerHTML='<div class="loading"><span class="spinner"></span>Scanning markets... this takes 20–30 seconds</div>';
+  try{
+    const res=await fetch('/api/scanner');
+    const data=await res.json();
+    if(!data.length){el.innerHTML='<div style="font-size:14px;color:var(--muted);padding:1rem 0">No strong signals found right now. Try again later.</div>';return;}
+    el.innerHTML=data.map(s=>{
+      const up=s.changePercent>=0;
+      return '<div class="scanner-item">'+
+        '<div><div class="scanner-ticker">'+s.ticker+'</div><div class="scanner-price">$'+s.price+' <span class="'+(up?'green':'red')+'">'+(up?'+':'')+s.changePercent+'%</span></div></div>'+
+        '<div style="font-size:12px;color:var(--muted)">RSI: '+(s.rsi||'N/A')+' · '+s.trend+'</div>'+
+        '<div class="scanner-right">'+
+          '<span class="badge badge-'+s.overall.toLowerCase()+'">'+s.overall+'</span>'+
+          '<span class="badge badge-hold">'+s.strength+'/10</span>'+
+          '<button class="btn-outline" style="padding:5px 12px;font-size:12px" onclick="goAnalyse(\''+s.ticker+'\')">Analyse</button>'+
+        '</div>'+
+      '</div>';
+    }).join('');
+  }catch(e){el.innerHTML='<div class="error">Scan failed. Please try again.</div>';}
+}
+
+function goAnalyse(ticker){
+  document.getElementById('tickerInput').value=ticker;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-analyse').classList.add('active');
+  document.querySelectorAll('.tab')[0].classList.add('active');
+  analyse();
+}
+
+document.getElementById('tickerInput').addEventListener('keydown',function(e){if(e.key==='Enter')analyse()});
+</script>
+</body>
+</html>
